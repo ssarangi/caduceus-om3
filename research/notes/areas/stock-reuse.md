@@ -1,6 +1,6 @@
 ---
 area: stock-reuse
-through: 2026-12-29
+through: 2026-12-30
 ---
 
 # Stock routines and assets we can reuse
@@ -62,6 +62,8 @@ The index for the "Reuse the stock firmware" rule in `AGENTS.md`. Check here bef
 - Gamma curve copier 0x605169a4: `call ..,[d2,d3,a2,a3],32`, a0 the output block (tables go to +1252, 640 bytes apart), a1 / d0 / d1 the R / G / B curve objects (256 entries at +144). Called from the RGB gamma stage 0x60516ad9, which skips it when the curves are the last pass's. Emulator ([live tone](../2026-12-19-live-view-keeps-its-tone-tables.md)).
 - GPISetPalette 0x610f717b: d0 the first entry, d1 how many, a0 a layer object ((72) gives the layer number), a1 the ARGB words, `calls`. The curve pages' 256 entries are at 0x614a5fe0 (`CURVE_PALETTE`), their record at 0x614a63e0. Palette 62 (Picture Mode's left column and guide) is at 0x614a67f0; `cf_blue` sends its entry 53 ([see-through colors](../2026-12-23-left-column-colors-see-through.md)). Emulator ([menu before the hooks](../2026-12-19-half-press-restart-from-the-color-mix-page.md)).
 - GUI message builder 0x610f48c3: `call ..,[d2,d3,a2,a3],44`, d0 the event, d1 its parameter, a0 = a1 = 0, (4,sp) where the 7 words go. Sender 0x610f48ef: `call ..,[d2,d3,a2,a3],24`, d0 0, the 7 words at (4,sp). Emulator (same entry).
+- One setting's choices over the live view, GUI state 0x0407: write the setting's id to the u16 0x6037dfbc, then answer that state, as the control panel's OK handler 0x612556dc does (0x6125571e, 0x61255d2e). Metering is id 1, string 169, ESP picture 392. Emulator ([Metering on a button](../2026-12-30-metering-on-a-button.md)).
+- Can a setting be chosen now, as that handler asks at 0x612558d5: 0x6129bb22 (`MT_ID`, `call ..,[d2,d3,a2,a3],236`, d0 the setting's id, returns the id to ask with), then 0x60b37d80 (`MT_SEL`, `call ..,[],4`, returns an object in a0), then the first routine of its table (d0 the id): 1 yes. Clobbers not read. Emulator (same entry).
 - GUI state dispatcher 0x610f5f88: the next state in d0 at 0x610f6016 (0x0403 the control panel, 0x0418 Picture Mode). It frees and makes the screens. Emulator (same entry). `gx_map` also sees Picture Mode open there in video ([#283](../2026-12-29-films-kept-out-of-video.md)).
 - Panel asked for last, u16 0x6037a360: cleared at 0x611d04ec, Picture Mode's update shows its panel (500) anew through ShowPanelEx 0x61296e8e (d0 the panel, d1 1; we do not call it). The screen's constructor 0x611c76db sets the number to the panel on the screen. Emulator (same entry).
 - Data cache write back and empty 0x60070e69: `call ..,[d2,d3],16`, no arguments, this CPU only. It leaves the instruction cache alone, and no stock routine empties that after start-up. Emulator (same entry).
@@ -170,7 +172,7 @@ Each row is a place in stock code where we overwrite a few bytes to jump into ou
 | 0x610dabe4 | hook_rt | mov (36,sp),a0, mov a3,a1, call 0x610e59ef,[],4. | rt_draw draws the title of our row pages. | rowtitle.s |
 | 0x610f5611 | hook_ic | Picture id to its slot in the picture table: mov d0,d1, exthu d1, cmp 0,d1, bne 0x610f561b. | cv_ic gives pictures for the rgb-curves rows and the arrow pictures, then ic_get. | editor.s |
 | 0x610f56a6 | hook_str | The string getter: mov d0,d2, call 0x610f56bd,[],0 (language index). | st_get returns our own strings, else the stock lookup. | editor.s |
-| 0x610f6016 | hook_gx | After a screen handler (d0 = next state): mov d0,d3, exthu d3, mov d3,d2, asr 8,d2. | cv_gx turns the curves page off on any state change, then gx_map. | editor.s |
+| 0x610f6016 | hook_gx | After a screen handler (d0 = next state): mov d0,d3, exthu d3, mov d3,d2, asr 8,d2. | cv_gx turns the curves page off on any state change, then gx_map (first mt_gx, metbtn.s: Metering on a button). | editor.s |
 | 0x610f66d3 | hook_band | The grid helper's RECT branch: movhu (16,sp),d1, mov a2,d0, exth d0, exth d1, before its own RECT call. | bl_band fills the band's four rects. | editor.s |
 | 0x611133cd | hook_crr* | SimplePlayCommon: mov (1012,sp),d0, mov (1016,sp),d1 (file type, record mode). | cr_pqg handles the crop record for playback. | crop.s |
 | 0x6111341e | hook_crk* | mov (2844,sp),d2, mov 78,a0 in the playback code. | cr_pbk1 updates the playback ratio label for crops. | crop.s |
