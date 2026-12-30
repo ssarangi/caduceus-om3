@@ -1842,6 +1842,7 @@ PM_LVKEY = 'menu left left left left left ok ok down down ok wait down right rig
 # set-up (pm3: Up on Dial Swap needs it)
 PM_PADLV = ('menu left left left left left ok ok wait down down down down down ok wait left wait ok wait up up up ok '
             'wait down right right ok wait menu wait menu wait')
+MT_LVKEY = PM_LVKEY
 PM_LINE = lambda p, o, f: rf'^picture-mode-button: presses={p} opened={o} panel_turned={f} checked=\d+$'
 # #281: the video codec and the video buttons. The menu opens on the page it was left on: V_CODEC_10 from the shooting
 # menu's first page, V_DELETE / V_DELETE_C open the video Delete button's list (cursor on Off) from the first page / the
@@ -1856,6 +1857,14 @@ V_PICK_LEFT = 'left wait ok wait wait s1 wait wait'         # the choice left of
 # #182 Night Mode on a button (night.s): the Delete row -> Night Mode (left of Dial Swap: three left from Off)
 NI_DELETE = 'menu left left left left left ok ok' + ' down' * 10 + ' ok wait left left left ok wait menu wait menu wait'
 NI_LINE = lambda on, n: rf'^night-mode: on={on} presses={n}$'
+# Metering on a button (metbtn.s): the Delete row -> Metering (left of Night Mode: four left from Off), and the panel's
+# own way to the Metering choices (the cell under Subject Detection, then OK)
+MT_DELETE = 'menu left left left left left ok ok' + ' down' * 10 + ' ok wait left left left left ok wait menu wait menu wait'
+MT_CELL = 'ok wait down down wait right wait'
+MT_ICON = '845,250,890,285'         # where the shooting screen shows the metering when it is not ESP
+METERING = 'expect:gui:ID_ST_MENU_FUNC_DIRECT'
+MT_ITEM = 'expect:mem:6037dfbc=0100'      # the setting those choices are for: 1, Metering
+MT_LINE = lambda p, o, r: rf'^metering-button: presses={p} opened={o} refused={r}$'
 NI_WORD = '6020f24d'              # the palette word's maker, after our hook: d0 Y, d1 Cb, d2 Cr
 NI_LCD = '601f3cb4'               # the rear screen's backlight step: d2 = the percent, a float
 NI_DIM, NI_USUAL = 0x40200000, 0x422a0000     # 2.5 (brightness -7), 42.5 (brightness +-0)
@@ -2166,6 +2175,29 @@ TESTS = {
              's1 wait wait poweroff', expect=[NI_LINE('no', 0)]),
         Boot(f's1 wait wait hit:{NI_LCD}:d2={NI_DIM} delete wait eye wait wait tft wait wait expect:nohit '
              's1 wait wait poweroff', expect=[NI_LINE('no', 0)]),
+    ],
+    # Metering on a button (metbtn.s): the press opens the camera's own Metering choices
+    'metering-button-opens-the-metering-choices': [
+        Boot(f's1 wait wait {MT_DELETE} s1 wait wait delete wait {METERING} {MT_ITEM} s1 wait wait {SHOOTING} poweroff',
+             expect=[MT_LINE(1, 1, 0), PM_LINE(0, 0, 0)]),
+        Boot(f's1 wait wait expect:val:570=3993 delete wait {METERING} s1 wait wait poweroff', expect=[MT_LINE(1, 1, 0)]),
+    ],
+    'metering-button-sets-the-metering': [          # two steps right, Spot: its icon is on the shooting screen (ESP has
+        # none), also after a restart
+        Boot(f's1 wait wait {MT_DELETE} s1 wait wait expect:noink:{MT_ICON} delete wait right wait right wait s1 wait wait '
+             f'{SHOOTING} expect:ink:{MT_ICON} poweroff', expect=[MT_LINE(1, 1, 0)]),
+        Boot(f's1 wait wait expect:ink:{MT_ICON} poweroff', expect=[MT_LINE(0, 0, 0)]),
+    ],
+    'metering-button-assignable-button': [          # |o|: the shared custom-button press / release
+        Boot(f's1 wait wait {MT_LVKEY} s1 wait wait lvkey wait {METERING} {MT_ITEM} s1 wait wait poweroff',
+             expect=[MT_LINE(1, 1, 0)]),
+    ],
+    'metering-button-ok-still-opens-the-panel': [   # behavior left alone: OK after the button opens the panel, its cell
+        Boot(f's1 wait wait {MT_DELETE} s1 wait wait delete wait {METERING} s1 wait wait ok wait {PANEL} s1 wait wait '  # the choices
+             f'{MT_CELL} {PANEL} ok wait {METERING} s1 wait wait poweroff', expect=[MT_LINE(1, 1, 0)]),
+    ],
+    'metering-button-not-assigned': [               # behavior left alone: no button set to it
+        Boot(f's1 wait wait delete wait {SHOOTING} ok wait {PANEL} s1 wait wait poweroff', expect=[MT_LINE(0, 0, 0)]),
     ],
     # #137 Picture Mode on a button (pmbtn.s): the press and release do OK's, and the panel OK opens comes up on
     # Picture Mode (ID_ST_DIRECT_PICTUREMODE_ART) instead.
@@ -5273,6 +5305,32 @@ def night_guard(name):
     return run
 
 
+# Metering on a button (metbtn.s mt_gx): the camera's answer to "can Metering be chosen now" (d0) and the GUI state after it.
+MTREF = 'metering-button-opens-the-panel-when-refused'
+MT_ANSWERS = {1: 0x407, 0: 0x401}       # yes: the Metering choices; no: the control panel stays
+
+
+def run_mtref(emu, build, out, card0):
+    d = out / MTREF
+    d.mkdir(parents=True, exist_ok=True)
+    sym = elf_symbols(build / 'p.elf')
+    if 'mt_ans' not in sym:
+        return MTREF, ['not in this build: mt_ans']
+    count = [[f"{sym[n]:#x}", 4] for n in ('mt_no', 'mt_nx')]
+    res = run_ncall(emu, build, d, card0, 's1 wait wait ncall',
+                    [{'name': str(v), 'pc': f"{sym['mt_ans']:#x}", 'stop': [f"{sym['mt_end']:#x}"], 'max': 200,
+                      'mem': [[a, '00000000'] for a, _ in count], 'regs': {'d0': v, 'd3': 0x401}, 'read': count} for v in MT_ANSWERS])
+    if isinstance(res, str):
+        return MTREF, [res]
+    errors = []
+    for v, want in MT_ANSWERS.items():
+        r = res[str(v)]
+        got = (int(r['regs']['d3'], 16), *(struct.unpack('<I', bytes.fromhex(x))[0] for x in r['mem'])) if r['steps'] < 200 else 'no return'
+        if got != (want, v, 1 - v):
+            errors.append(f'answer {v}: (state, opened, refused) {got}, not {(want, v, 1 - v)}')
+    return MTREF, errors
+
+
 def run_cropq(emu, build, out, card0):
     """0x60c7c18a for CROPQ_NOTE (result and note), cr_pqg for CROPQ_GUI, 0x6110130d for CROPQ_PICTURE."""
     d = out / CROPQ
@@ -7462,7 +7520,7 @@ def run_mixhalf(emu, build, out, card0):
 VBTNS = 'video-buttons-offer-no-picture-mode'
 STILLS_BUTTONS = (47, 48, 1292, 49, 1964, 50, 52, 53, 51, 56, 570)
 MOVIE_BUTTONS = (1272, 1273, 1278, 1274, 1965, 1291, 1276)
-OURS, NOT_IN_VIDEO = (3992, 3990, 3991), (3991,)            # Night Mode, Dial Swap, Picture Mode
+OURS, NOT_IN_VIDEO = (3993, 3992, 3990, 3991), (3993, 3991)   # Metering, Night Mode, Dial Swap, Picture Mode
 FACADE, FACADE_VALUE, FACADE_COUNT, FACADE_CODE = 0x62b503c0, 0x60e57480, 0x60e57490, 0x60e57494
 VALIDATORS, N_VALIDATORS, MAIN_BASE, NO_CODE = 0x6061912c, 1712, 0x60021020, 0xffffffff
 
@@ -7546,7 +7604,7 @@ DIRECT = {VBTNS: run_vbtns, VBTNOLD: run_vbtnold, MIXHALF: run_mixhalf, SDEARLY:
           PBFILM: run_pbfilm, HLRZPICS: run_hlrzpics, FDDRIVE: run_fddrive,
           ARTBKT: run_artbkt, GRAINJOB: run_grainjob, PHOTOASPECT: run_photoaspect, PHOTOJOB: run_photojob, FNLEL: run_fnlel, ARRD: run_arrd, SWBW: run_swbw, LVCODE: run_lvcode, HLBW: run_hlbw, GRAINBW: run_grainbw,
           SWBWPICS: run_swbwpics, CELLOPAQUE: run_cellopaque, XMPFMT: run_xmpfmt, XMPHOOK: run_xmphook,
-          CROPREAD: run_cropread, **{n: night_guard(n) for n in NIGHT_GUARDS}}
+          CROPREAD: run_cropread, MTREF: run_mtref, **{n: night_guard(n) for n in NIGHT_GUARDS}}
 
 
 def main():

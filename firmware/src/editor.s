@@ -5140,6 +5140,19 @@ pm_ev:
 /* gx_map <- jmp from 0x610f6016 (the state dispatcher, d0 = a handler's next state, (8,sp) -> the GUI state bytes
  * {parent, child}; a0 / a1 / d1 free here): a state change while in Picture Mode (0x0418) clears gr_flag. */
 gx_map:
+ mov (mt_req),d1                  /* Metering on a button: the panel's state goes on to the Metering choices (metbtn.s) */
+ cmp 0,d1
+ beq 1f
+ mov mdr,d3
+ add -16,sp
+ mov d3,(4,sp)
+ mov a1,(12,sp)
+ call mt_gx,[d2,d3,a2,a3],24
+ mov (12,sp),a1
+ mov (4,sp),d3
+ mov d3,mdr
+ add 16,sp
+1:
  movhu (STATE),d1                 /* films loaded: el_go has nothing to do */
  cmp 0,d1
  bne 2f
@@ -7709,6 +7722,7 @@ wl_blk:                           /* the heap copy of wl_tab (fl_mk), 0 = none *
 .include "filterrow.s"             /* Color Filter on COLOR 1-4: the camera's row and page (ext12) */
 .include "swaprow.s"              /* Channel Swap: the Channel Swap row (ext16) */
 .include "pmbtn.s"                /* #137: Picture Mode on a button (ext16) */
+.include "metbtn.s"               /* Metering on a button (ext16) */
 .include "night.s"                /* #182: Night Mode on a button: red text and menus, dim screens (ext1, ext16) */
 .include "minss.s"                /* Lowest S/S on a dial: a Dial Function choice for A that steps ISO-A Lowest S/S (ext16) */
 .include "level.s"                /* #167: the level gauge as a horizon line (ext11) */

@@ -153,7 +153,7 @@ ni_str:                            /* jmp from pmbtn.s pm_str (its frame, ret [d
  beq 1f
  cmp NI_ST0 + 1,d0
  beq 2f
- jmp pk_str
+ jmp mt_str                       /* Metering on a button's help line (metbtn.s), then pk_str */
 1:
  mov ni_t_name,a0
  ret [d2],8

@@ -261,6 +261,8 @@ FL_BACK2      = 0x6108c7b0;   /* #31 fl1: after its second store */
 FNL_MOV       = 0x610b6882;   /* #31 fl2: the lever handler's own movie check (d0 1 = movie) */
 PM_VALF       = 0x610833b3;   /* #137 Picture Mode on a button: the dispatcher's value read (hooked: dialkeys.s ar_get) */
 PM_OKP        = 0x6109faf7;   /* ... live view's OK press handler (-> state 0x5911) */
+MT_ID         = 0x6129bb22;   /* Metering on a button: a setting's id for MT_SEL's question, as the panel's OK asks it (d0 in / out) */
+MT_SEL        = 0x60b37d80;   /* ... the object whose first word answers 1 when it can be chosen now (d0 the id) */
 PM_OKR        = 0x6109fbec;   /* ... state 0x5911's OK release handler (opens the control panel) */
 pm_gc         = 0x6119a06b;   /* ... the table post's call of the GUI event message's builder (Film Rolls' hook site) */
 DS_K1F        = 0x610830c9;   /* Dial Swap: the dispatcher's key -> button setting walk */

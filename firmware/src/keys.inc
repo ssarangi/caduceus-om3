@@ -18,6 +18,7 @@
  .set NF_STANDARD, 0
  .set NF_HIGH, 1
 
+ .set SID_METERING, 1
  .set SID_CUSTOM_WB_KELVIN, 107
  .set SID_PICTURE_MODE, 111
  .set SID_FN_LEVER_STILLS, 534    /* the Fn lever's function */

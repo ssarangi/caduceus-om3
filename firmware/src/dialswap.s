@@ -114,6 +114,8 @@ ds_val:                            /* jmp from .hook_dsv: d0 = the button's func
  beq 1f
  cmp PM_CODE,d2                   /* #137 Picture Mode on a button (pmbtn.s): runs from the state machine */
  beq 2f                           /* (pm_look), so here action 0, nothing else */
+ cmp MT_CODE,d2                   /* Metering on a button (metbtn.s): from the state machine too */
+ beq 2f
  cmp NI_CODE,d2                   /* #182 Night Mode (night.s) */
  beq 3f
  mov d3,d0                        /* not ours: the stock instructions */

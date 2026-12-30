@@ -34,6 +34,8 @@
  .set PM_CODE, 3991               /* our function code (no stock table holds it; Dial Swap is 3990) */
  .set PM_ST0, 0x7d04              /* our strings: the name, the help line (after minss.s 0x7d02 / 0x7d03) */
  .set PM_IC, 0x7d03               /* the row's value picture "Picture Mode" (after minss.s 0x7d02) */
+ .set PM_K_PM, 1                  /* what a button asks for (pm_is): Picture Mode */
+ .set PM_K_MT, 2                  /* ... Metering (metbtn.s) */
  .set PM_KEY, 0x1000032           /* an assignable button's press as the state machine looks it up (+1 the release) */
  .set PM_DEL, 0x1000026           /* Delete's press (dialkeys.s DL_PRESS; +1 the release) */
  .set PM_LV, 0x5100               /* stills live view */
@@ -117,6 +119,18 @@ pm_look:
  add 16,sp
  cmp 0,d2
  beq 9f
+ mov d2,(pm_kind)
+ cmp PM_K_MT,d2
+ bne 3f
+ mov (mt_np),d2
+ inc d2
+ mov d2,(mt_np)
+ bra 7f
+3:
+ mov (pm_np),d2
+ inc d2
+ mov d2,(pm_np)
+7:
  mov d0,d2
  cmp PM_DEL,d0
  beq 4f
@@ -128,9 +142,6 @@ pm_look:
 4:
  inc d2
  mov d2,(pm_wait)                 /* its release, to come */
- mov (pm_np),d2
- inc d2
- mov d2,(pm_np)
  mov PM_OKP,a2                    /* OK's press handler */
  jmp dl_look
 5:                                 /* a release: of the button we turned into OK, in OK's pressed state? */
@@ -172,14 +183,18 @@ pm_look:
 7:
  mov 1,a3
  mov PM_OKR,a2                    /* OK's release handler */
+ mov (pm_kind),d2
  mov d2,(pm_req)
+ cmp PM_K_PM,d2
+ bne 9f
  mov (pm_nr),d2
  inc d2
  mov d2,(pm_nr)
 9:
  jmp dl_look
 
-/* pm_is: `call pm_is,[d2,d3,a2,a3],24`, d0 = a button's own event -> d0 1 when its Button Function is PM_CODE (the
+/* pm_is: `call pm_is,[d2,d3,a2,a3],24`, d0 = a button's own event -> d0 PM_K_PM when its Button Function is PM_CODE,
+ * PM_K_MT when it is MT_CODE (Metering on a button, metbtn.s), else 0 (the
  * dispatcher's own two steps: the key table walk -> the setting, then its value) */
 pm_is:
  mov d0,d1                        /* pm4 / pm5: an arrow only with the arrow pad on Direct Function */
@@ -199,9 +214,14 @@ pm_is:
  cmp 3200,d0
  beq 8f
  call PM_VALF,[d2],8              /* 0x610833b3: its value (dialkeys.s ar_get: Delete's too) */
+ cmp MT_CODE,d0
+ beq 2f
  cmp PM_CODE,d0
  bne 8f
- mov 1,d0
+ mov PM_K_PM,d0
+ bra 9f
+2:
+ mov PM_K_MT,d0
  bra 9f
 8:
  clr d0
@@ -235,27 +255,39 @@ mv_own:
  add 12,sp
 mv_val:                            /* (a1) = the stored value (emu_test enters here) */
  mov (a1),d1
+ cmp MT_CODE,d1                   /* Metering is for photo buttons only too */
+ beq 1f
  cmp PM_CODE,d1
  bne 2f
+1:
  mov 3200,d1
  mov d1,(a1)
 2:
  rets
 
 /* pm_post <- .hook_pmp in the camera application's table post: d0 the GUI event, d1 its parameter (a0 / a1 / a2 are
- * set next). After our button's release (pm_req): the panel's request 0x9715 / 0 asks for Picture Mode. Then the five
+ * set next). After our button's release (pm_req): the panel's request 0x9715 / 0 asks for Picture Mode, or goes on as it
+ * is with mt_req set (Metering, metbtn.s); any other such request clears mt_req. Then the five
  * stock instructions and on to the builder's call (0x6119a06b, untouched: Film Rolls' card file may hook it). */
 pm_post:
+ cmp PM_EV,d0
+ bne 9f
+ mov 0,a0
+ mov a0,(mt_req)
+ cmp 0,d1
+ bne 9f
  mov (pm_req),a0
  cmp 0,a0
  beq 9f
- cmp PM_EV,d0
- bne 9f
- cmp 0,d1
- bne 9f
- mov 4,d1
- mov 0,a0
+ cmp PM_K_MT,a0
+ mov 0,a0                         /* mov leaves the flags */
  mov a0,(pm_req)
+ bne 1f
+ mov 1,a0                         /* the panel's request as it is: mt_gx takes its state on to Metering */
+ mov a0,(mt_req)
+ bra 9f
+1:
+ mov 4,d1
  mov (pm_nf),a0
  inc a0
  mov a0,(pm_nf)
@@ -316,7 +348,9 @@ pm_nr:
 pm_nf:
  .long 0                          /* panel requests turned to Picture Mode */
 pm_req:
- .long 0                          /* 1 from our release to the next walk: the panel's request asks for Picture Mode */
+ .long 0                          /* PM_K_* from our release to the next walk: what the panel's request asks for */
+pm_kind:
+ .long 0                          /* PM_K_* of the last press */
 pm_ni:
  .long 0                          /* pm2: presses that reached pm_is */
 pm_t1:
