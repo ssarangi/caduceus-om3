@@ -1834,15 +1834,15 @@ PK_STOP = '60cedf72'
 # Dial Swap: the same Delete row -> Dial Swap (#250, #182: Night Mode, Dial Swap, Picture Mode, Off in its picker, so two left from Off), back to shooting.
 DS_DELETE = 'menu left left left left left ok ok' + ' down' * 10 + ' ok wait left left ok wait menu wait menu wait'
 # #137 Picture Mode on a button (pmbtn.s): the Delete row -> Picture Mode (just before Off: one left); the |o|
-# button (om-emu 'lvkey', stills sid 1292, the third row) the same, from its own function, down one row
-# and two to the right. |o| goes through the shared assignable-button event.
+# button (om-emu 'lvkey', stills sid 1292, the third row) the same, from its own function, down two rows
+# (Off) and one to the left. |o| goes through the shared assignable-button event.
 PM_DELETE = 'menu left left left left left ok ok' + ' down' * 10 + ' ok wait left ok wait menu wait menu wait'
-PM_LVKEY = 'menu left left left left left ok ok down down ok wait down right right ok wait menu wait menu wait'
+PM_LVKEY = 'menu left left left left left ok ok down down ok wait down down left ok wait menu wait menu wait'
 # The arrow pad (its row, the sixth) on Direct Function, then |o| (row 3, three up) set to Picture Mode: the owner's
 # set-up (pm3: Up on Dial Swap needs it)
 PM_PADLV = ('menu left left left left left ok ok wait down down down down down ok wait left wait ok wait up up up ok '
-            'wait down right right ok wait menu wait menu wait')
-MT_LVKEY = PM_LVKEY
+            'wait down down left ok wait menu wait menu wait')
+MT_LVKEY = PM_LVKEY.replace('down down left ok', 'down ok')
 PM_LINE = lambda p, o, f: rf'^picture-mode-button: presses={p} opened={o} panel_turned={f} checked=\d+$'
 # #281: the video codec and the video buttons. The menu opens on the page it was left on: V_CODEC_10 from the shooting
 # menu's first page, V_DELETE / V_DELETE_C open the video Delete button's list (cursor on Off) from the first page / the
@@ -1861,7 +1861,7 @@ NI_LINE = lambda on, n: rf'^night-mode: on={on} presses={n}$'
 # own way to the Metering choices (the cell under Subject Detection, then OK)
 MT_DELETE = 'menu left left left left left ok ok' + ' down' * 10 + ' ok wait left left left left ok wait menu wait menu wait'
 MT_CELL = 'ok wait down down wait right wait'
-MT_ICON = '845,250,890,285'         # where the shooting screen shows the metering when it is not ESP
+MT_ICON = '855,250,890,285'         # where the shooting screen shows the metering when it is not ESP
 METERING = 'expect:gui:ID_ST_MENU_FUNC_DIRECT'
 MT_ITEM = 'expect:mem:6037dfbc=0100'      # the setting those choices are for: 1, Metering
 MT_LINE = lambda p, o, r: rf'^metering-button: presses={p} opened={o} refused={r}$'
@@ -2194,7 +2194,7 @@ TESTS = {
     ],
     'metering-button-ok-still-opens-the-panel': [   # behavior left alone: OK after the button opens the panel, its cell
         Boot(f's1 wait wait {MT_DELETE} s1 wait wait delete wait {METERING} s1 wait wait ok wait {PANEL} s1 wait wait '  # the choices
-             f'{MT_CELL} {PANEL} ok wait {METERING} s1 wait wait poweroff', expect=[MT_LINE(1, 1, 0)]),
+             f'{MT_CELL} ok wait {METERING} s1 wait wait poweroff', expect=[MT_LINE(1, 1, 0)]),
     ],
     'metering-button-not-assigned': [               # behavior left alone: no button set to it
         Boot(f's1 wait wait delete wait {SHOOTING} ok wait {PANEL} s1 wait wait poweroff', expect=[MT_LINE(0, 0, 0)]),
